@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KitapStore — Онлайн Кітап Дүкені </title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #faf8f5;
+      color: #1c1917;
+    }
+    .book-shadow {
+      box-shadow: -6px 8px 16px rgba(28, 25, 23, 0.18), inset 4px 0 8px rgba(255, 255, 255, 0.25);
+    }
+    .toast-enter {
+      animation: slideIn 0.3s ease-out forwards;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast хабарламалар контейнері -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Жоғарғы Навигация -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Бренд -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-700 text-amber-50 flex items-center justify-center text-xl shadow-md">
+          📚
+        </div>
+        <div>
+          <span class="font-extrabold text-xl tracking-tight text-stone-900">Kitap<span class="text-amber-700">Store</span></span>
+          <p class="text-[11px] text-stone-500 font-medium">Заманауи кітап дүкені </p>
+        </div>
+      </div>
+
+      <!-- Іздеу жолағы -->
+      <div class="flex-1 max-w-md hidden md:block">
+        <div class="relative">
+          <input type="text" id="searchInput" oninput="loadBooks()" placeholder="Кітап атауы немесе авторы бойынша іздеу..." 
+            class="w-full pl-10 pr-4 py-2 rounded-full bg-stone-100 border border-stone-200 text-sm focus:outline-none focus:bg-white focus:border-amber-600 transition">
+          <span class="absolute left-3.5 top-2.5 text-stone-400 text-sm">🔍</span>
+        </div>
+      </div>
+
+      <!-- Пайдаланушы панелі -->
+      <div id="navUserArea" class="flex items-center gap-3"></div>
+    </div>
+  </header>
+
+  <!-- Hero Баннер -->
+  <section class="bg-gradient-to-r from-stone-900 via-amber-950 to-stone-900 text-amber-50 py-10 px-4 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="max-w-2xl space-y-2">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+          ✨ Жаңа басылымдар топтамасы 2026
+        </span>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+          Білім мен шабыт әлеміне қош келдіңіз
+        </h1>
+        <p class="text-stone-300 text-sm sm:text-base">
+          Сүйікті кітаптарыңызды таңдаңыз. Әкімші ретінде кіріп сөреге жаңа кітаптар қосыңыз немесе оқырман ретінде тапсырыс беріңіз.
+        </p>
+      </div>
+
+      <!-- Жылдам рөл ауыстыру (Демо аккаунттар) -->
+      <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 w-full md:w-auto min-w-[280px]">
+        <div class="text-xs font-semibold text-amber-200 mb-2">⚡ Жылдам кіру (Тест аккаунттар):</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="quickLogin('admin@kitap.kz', 'admin123')" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow">
+            👑 Admin ретінде
+          </button>
+          <button onclick="quickLogin('reader@kitap.kz', 'reader123')" class="px-3 py-2 rounded-xl bg-stone-700 hover:bg-stone-600 text-white text-xs font-bold transition">
+            👤 Customer ретінде
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Негізгі Дүкен Сөресі -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+    
+    <!-- Жанрлар фильтрі & Басқару батырмалары -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div id="genreTabs" class="flex flex-wrap items-center gap-2">
+        <button onclick="selectGenre('Барлығы')" class="genre-btn active px-4 py-2 rounded-full text-xs font-semibold bg-stone-900 text-white transition">Барлығы</button>
+        <button onclick="selectGenre('Классика')" class="genre-btn px-4 py-2 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Классика</button>
+        <button onclick="selectGenre('IT және Бағдарламалау')" class="genre-btn px-4 py-2 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition">IT және Бағдарламалау</button>
+        <button onclick="selectGenre('Тарихи роман')" class="genre-btn px-4 py-2 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Тарихи роман</button>
+        <button onclick="selectGenre('Психология және Даму')" class="genre-btn px-4 py-2 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Психология</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openBookModal()" class="px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+          <span>➕</span> Жаңа кітап қосу
+        </button>
+        <button onclick="toggleDevDrawer()" class="px-3.5 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>🛠️</span> API & Қателер мониторы
+        </button>
+      </div>
+    </div>
+
+    <!-- Кітаптар торы (Grid) -->
+    <div id="booksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <!-- JS арқылы жүктеледі -->
+    </div>
+
+  </main>
+
+  <!-- Модальды терезе: Кіру / Тіркелу -->
+  <div id="authModal" class="fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-stone-100 relative">
+      <button onclick="closeAuthModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-600 text-sm">✕</button>
+      
+      <div class="flex gap-4 border-b border-stone-200 mb-6">
+        <button id="mTabLogin" onclick="switchAuthTab('login')" class="pb-3 text-sm font-bold border-b-2 border-amber-700 text-amber-800">Дүкенге кіру</button>
+        <button id="mTabReg" onclick="switchAuthTab('register')" class="pb-3 text-sm font-bold border-b-2 border-transparent text-stone-400 hover:text-stone-700">Тіркелу</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Email</label>
+          <input type="email" id="loginEmail" required placeholder="reader@kitap.kz" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Пароль</label>
+          <input type="password" id="loginPassword" required placeholder="••••••" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-sm transition shadow-md">
+          Кіру
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Аты-жөніңіз</label>
+          <input type="text" id="regName" placeholder="Динара Серікқызы" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Email</label>
+          <input type="text" id="regEmail" placeholder="dinara@kitap.kz" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Пароль (кемінде 6 таңба)</label>
+          <input type="password" id="regPassword" placeholder="••••••" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+        </div>
+        <p class="text-[11px] text-stone-500 bg-amber-50 p-2.5 rounded-xl border border-amber-200/70">
+          🛡️ Жаңа оқырмандарға автоматты түрде <b>customer</b> рөлі беріледі.
+        </p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm transition">
+          Тіркелу
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальды терезе: Кітап қосу / Өңдеу (Admin) -->
+  <div id="bookModal" class="fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-stone-100 relative">
+      <button onclick="closeBookModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-600 text-sm">✕</button>
+      
+      <h2 id="bookModalTitle" class="text-lg font-extrabold text-stone-900 mb-1">➕ Сөреге жаңа кітап қосу</h2>
+      <p class="text-xs text-stone-500 mb-5">Тек <b>Admin</b> рөлі сақтай алады (Customer жіберсе <b>403 Forbidden</b> қайтарады).</p>
+
+      <form onsubmit="handleSaveBook(event)" class="space-y-4">
+        <input type="hidden" id="editBookId">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Кітап атауы *</label>
+            <input type="text" id="bookTitle" placeholder="Мысалы: Қан мен тер" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Авторы *</label>
+            <input type="text" id="bookAuthor" placeholder="Әбдіжәміл Нұрпейісов" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Жанры *</label>
+            <select id="bookGenre" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+              <option value="Классика">Классика</option>
+              <option value="IT және Бағдарламалау">IT және Бағдарламалау</option>
+              <option value="Тарихи роман">Тарихи роман</option>
+              <option value="Психология және Даму">Психология және Даму</option>
+              <option value="Балалар әдебиеті">Балалар әдебиеті</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Бағасы (₸) *</label>
+            <input type="number" id="bookPrice" placeholder="4500" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Қордағы саны</label>
+            <input type="number" id="bookStock" value="10" class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Аннотация (сипаттама)</label>
+          <textarea id="bookDesc" rows="2" placeholder="Кітап туралы қысқаша мәлімет..." class="w-full px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:border-amber-600"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-sm transition shadow-md">
+          Сақтау
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Жылжымалы API & Зертханалық Тесттер панелі (Drawer) -->
+  <div id="devDrawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-stone-900 text-stone-100 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col border-l border-stone-800">
+    <div class="p-5 border-b border-stone-800 flex items-center justify-between">
+      <div>
+        <h3 class="font-bold text-base text-amber-400">🛠️ API & Қателер Мониторы</h3>
+        <p class="text-xs text-stone-400">HTTP статус кодтары мен JWT токенді тексеру</p>
+      </div>
+      <button onclick="toggleDevDrawer()" class="w-8 h-8 rounded-lg bg-stone-800 hover:bg-stone-700 flex items-center justify-center text-sm">✕</button>
+    </div>
+
+    <div class="p-5 flex-1 overflow-y-auto space-y-5">
+      <!-- 1-Click зертханалық тесттер -->
+      <div>
+        <div class="text-xs font-semibold text-stone-300 mb-2.5">🧪 Бір батырмамен тестілеу:</div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button onclick="testProfile()" class="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-left">
+            <div class="font-bold text-emerald-400">GET /api/profile</div>
+            <div class="text-[10px] text-stone-400">200 OK немесе 401</div>
+          </button>
+          <button onclick="testInvalidToken()" class="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-left">
+            <div class="font-bold text-rose-400">Жалған JWT токен</div>
+            <div class="text-[10px] text-stone-400">401 Unauthorized</div>
+          </button>
+          <button onclick="testNotFound()" class="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-left">
+            <div class="font-bold text-amber-400">Жоқ кітап ID</div>
+            <div class="text-[10px] text-stone-400">404 Not Found</div>
+          </button>
+          <button onclick="testServerError()" class="p-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-left">
+            <div class="font-bold text-purple-400">Сервер ақауы</div>
+            <div class="text-[10px] text-stone-400">500 Internal Error</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Соңғы JSON жауап -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-stone-300">📡 Соңғы API жауабы:</span>
+          <span id="httpBadge" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300">HTTP 200</span>
+        </div>
+        <pre id="apiJsonConsole" class="text-xs font-mono bg-stone-950 p-4 rounded-xl text-amber-300 overflow-x-auto border border-stone-800 max-h-80">{ "status": "KitapStore API дайын" }</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Футер -->
+  <footer class="bg-white border-t border-stone-200 py-6 px-4 text-center text-xs text-stone-500">
+    KitapStore © 2026 • Барлық зертханалық жұмыстар (№7 MongoDB, №8 Валидация & 9 HTTP қате, №9–10 JWT RBAC) біріктірілген жүйе.
+  </footer>
+
+  <script>
+    let token = localStorage.getItem('kitap_token') || '';
+    let currentUser = JSON.parse(localStorage.getItem('kitap_user') || 'null');
+    let selectedGenre = 'Барлығы';
+
+    function showToast(status, title, message) {
+      const container = document.getElementById('toastContainer');
+      const isOk = status >= 200 && status < 300;
+      const bg = isOk ? 'bg-stone-900 border-emerald-500/40 text-white' : 'bg-rose-950 border-rose-500/50 text-rose-100';
+      const badge = isOk ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300';
+
+      const el = document.createElement('div');
+      el.className = `toast-enter p-4 rounded-2xl border shadow-xl ${bg} flex flex-col gap-1`;
+      el.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-xs">${title}</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full ${badge}">HTTP ${status}</span>
+        </div>
+        <p class="text-xs opacity-90">${message}</p>
+      `;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function recordApi(status, data) {
+      const badge = document.getElementById('httpBadge');
+      const box = document.getElementById('apiJsonConsole');
+      badge.textContent = `HTTP ${status}`;
+      badge.className = status >= 200 && status < 300
+        ? 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300'
+        : 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300';
+      box.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function renderNavbar() {
+      const area = document.getElementById('navUserArea');
+      if (currentUser && token) {
+        const badge = currentUser.role === 'admin'
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">👑 Admin</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">👤 Customer</span>';
+        area.innerHTML = `
+          <div class="text-right hidden sm:block">
+            <div class="text-xs font-bold text-stone-800">${currentUser.name}</div>
+            <div class="text-[11px] text-stone-500">${currentUser.email}</div>
+          </div>
+          ${badge}
+          <button onclick="logout()" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-rose-100 hover:text-rose-700 text-stone-700 text-xs font-bold transition">
+            Шығу
+          </button>
+        `;
+      } else {
+        area.innerHTML = `
+          <button onclick="openAuthModal('login')" class="px-4 py-2 rounded-xl text-xs font-bold text-stone-700 hover:bg-stone-100 transition">Кіру</button>
+          <button onclick="openAuthModal('register')" class="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition shadow-sm">Тіркелу</button>
+        `;
+      }
+    }
+
+    // Модальдар
+    function openAuthModal(tab = 'login') {
+      document.getElementById('authModal').classList.remove('hidden');
+      document.getElementById('authModal').classList.add('flex');
+      switchAuthTab(tab);
+    }
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+      document.getElementById('authModal').classList.remove('flex');
+    }
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+      document.getElementById('mTabLogin').className = isLogin ? 'pb-3 text-sm font-bold border-b-2 border-amber-700 text-amber-800' : 'pb-3 text-sm font-bold border-b-2 border-transparent text-stone-400';
+      document.getElementById('mTabReg').className = !isLogin ? 'pb-3 text-sm font-bold border-b-2 border-stone-900 text-stone-900' : 'pb-3 text-sm font-bold border-b-2 border-transparent text-stone-400';
+    }
+
+    function openBookModal(book = null) {
+      document.getElementById('bookModal').classList.remove('hidden');
+      document.getElementById('bookModal').classList.add('flex');
+      if (book) {
+        document.getElementById('bookModalTitle').textContent = '✏️ Кітап мәліметтерін өңдеу';
+        document.getElementById('editBookId').value = book._id;
+        document.getElementById('bookTitle').value = book.title;
+        document.getElementById('bookAuthor').value = book.author;
+        document.getElementById('bookGenre').value = book.genre;
+        document.getElementById('bookPrice').value = book.price;
+        document.getElementById('bookStock').value = book.stock;
+        document.getElementById('bookDesc').value = book.description || '';
+      } else {
+        document.getElementById('bookModalTitle').textContent = '➕ Сөреге жаңа кітап қосу';
+        document.getElementById('editBookId').value = '';
+        document.getElementById('bookTitle').value = '';
+        document.getElementById('bookAuthor').value = '';
+        document.getElementById('bookPrice').value = '';
+        document.getElementById('bookStock').value = 10;
+        document.getElementById('bookDesc').value = '';
+      }
+    }
+    function closeBookModal() {
+      document.getElementById('bookModal').classList.add('hidden');
+      document.getElementById('bookModal').classList.remove('flex');
+    }
+
+    function toggleDevDrawer() {
+      document.getElementById('devDrawer').classList.toggle('translate-x-full');
+    }
+
+    // Аутентификация
+    async function quickLogin(email, password) {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      if (res.ok) {
+        token = data.token;
+        currentUser = data.user;
+        localStorage.setItem('kitap_token', token);
+        localStorage.setItem('kitap_user', JSON.stringify(currentUser));
+        renderNavbar();
+        loadBooks();
+        showToast(res.status, 'Сәтті кірдіңіз!', data.message);
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      if (res.ok) {
+        token = data.token;
+        currentUser = data.user;
+        localStorage.setItem('kitap_token', token);
+        localStorage.setItem('kitap_user', JSON.stringify(currentUser));
+        renderNavbar();
+        closeAuthModal();
+        loadBooks();
+        showToast(res.status, 'Қош келдіңіз!', data.message);
+      } else {
+        showToast(res.status, data.error, data.message);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('regName').value,
+        email: document.getElementById('regEmail').value,
+        password: document.getElementById('regPassword').value
+      };
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      if (res.ok) {
+        showToast(res.status, 'Тіркелу сәтті!', data.message);
+        switchAuthTab('login');
+        document.getElementById('loginEmail').value = body.email;
+      } else {
+        showToast(res.status, data.error, data.message);
+      }
+    }
+
+    function logout() {
+      token = '';
+      currentUser = null;
+      localStorage.removeItem('kitap_token');
+      localStorage.removeItem('kitap_user');
+      renderNavbar();
+      loadBooks();
+      showToast(200, 'Жүйеден шықтыңыз', 'Сессия аяқталды.');
+    }
+
+    // Кітаптар каталогы
+    function selectGenre(genre) {
+      selectedGenre = genre;
+      document.querySelectorAll('.genre-btn').forEach(btn => {
+        if (btn.textContent.includes(genre) || (genre === 'Психология және Даму' && btn.textContent === 'Психология')) {
+          btn.className = 'genre-btn active px-4 py-2 rounded-full text-xs font-semibold bg-stone-900 text-white transition';
+        } else {
+          btn.className = 'genre-btn px-4 py-2 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100 transition';
+        }
+      });
+      loadBooks();
+    }
+
+    async function loadBooks() {
+      const search = document.getElementById('searchInput')?.value || '';
+      const params = new URLSearchParams();
+      if (selectedGenre !== 'Барлығы') params.append('genre', selectedGenre);
+      if (search) params.append('search', search);
+
+      const res = await fetch(`/api/books?${params.toString()}`);
+      const data = await res.json();
+      recordApi(res.status, data);
+
+      const grid = document.getElementById('booksGrid');
+      if (!data.data || data.data.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-14 bg-white rounded-3xl border border-stone-200 text-stone-500 text-sm">Кітаптар табылмады 📚</div>`;
+        return;
+      }
+
+      const isAdmin = currentUser && currentUser.role === 'admin';
+
+      grid.innerHTML = data.data.map(book => `
+        <div class="bg-white rounded-3xl border border-stone-200/80 p-5 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition duration-300">
+          <div>
+            <!-- 3D Кітап мұқабасы -->
+            <div class="h-48 rounded-2xl bg-gradient-to-br ${book.coverColor || 'from-amber-700 to-stone-900'} p-5 text-white flex flex-col justify-between book-shadow relative overflow-hidden mb-4">
+              <div class="flex justify-between items-start">
+                <span class="text-[10px] uppercase tracking-wider font-bold bg-black/25 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                  ${book.genre}
+                </span>
+                <span class="text-xs font-bold bg-white/20 px-2 py-0.5 rounded-lg">⭐ ${book.rating || 4.9}</span>
+              </div>
+              <div>
+                <div class="text-xs opacity-80 font-medium">${book.author}</div>
+                <h3 class="font-extrabold text-lg leading-snug line-clamp-2">${book.title}</h3>
+              </div>
+            </div>
+
+            <p class="text-xs text-stone-500 line-clamp-2 mb-3">${book.description || ''}</p>
+          </div>
+
+          <div class="pt-3 border-t border-stone-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-lg font-extrabold text-stone-900">${Number(book.price).toLocaleString()} ₸</span>
+                <span class="block text-[11px] ${book.stock > 0 ? 'text-emerald-600' : 'text-rose-600'} font-medium">
+                  ${book.stock > 0 ? `Қоймада: ${book.stock} дана` : 'Таусылды'}
+                </span>
+              </div>
+              <button onclick="buyBook('${book._id}')" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-amber-700 text-white text-xs font-bold transition">
+                🛒 Сатып алу
+              </button>
+            </div>
+
+            <!-- Әкімшілік басқару батырмалары (Admin-ге көрінеді, бірақ тест үшін басқаларға да басуға болады) -->
+            <div class="flex items-center justify-between pt-2 border-t border-dashed border-stone-200 text-xs">
+              <span class="text-[10px] text-stone-400">${isAdmin ? '👑 Admin басқаруы:' : '🔒 Тек Admin үшін:'}</span>
+              <div class="flex gap-1.5">
+                <button onclick='openBookModal(${JSON.stringify(book)})' class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold transition">
+                  ✏️ Өңдеу
+                </button>
+                <button onclick="deleteBook('${book._id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
+                  🗑️ Өшіру
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function handleSaveBook(e) {
+      e.preventDefault();
+      const id = document.getElementById('editBookId').value;
+      const body = {
+        title: document.getElementById('bookTitle').value,
+        author: document.getElementById('bookAuthor').value,
+        genre: document.getElementById('bookGenre').value,
+        price: document.getElementById('bookPrice').value === '' ? undefined : Number(document.getElementById('bookPrice').value),
+        stock: Number(document.getElementById('bookStock').value),
+        description: document.getElementById('bookDesc').value
+      };
+
+      const url = id ? `/api/books/${id}` : '/api/books';
+      const method = id ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+
+      if (res.ok) {
+        closeBookModal();
+        loadBooks();
+        showToast(res.status, 'Сәтті орындалды!', data.message);
+      } else {
+        showToast(res.status, data.error, data.message);
+      }
+    }
+
+    async function deleteBook(id) {
+      const res = await fetch(`/api/books/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      if (res.ok) {
+        loadBooks();
+        showToast(res.status, 'Жойылды', data.message);
+      } else {
+        showToast(res.status, data.error, data.message);
+      }
+    }
+
+    async function buyBook(id) {
+      const res = await fetch(`/api/books/${id}/buy`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      if (res.ok) {
+        loadBooks();
+        showToast(res.status, 'Тапсырыс қабылданды!', data.message);
+      } else {
+        showToast(res.status, data.error, data.message);
+      }
+    }
+
+    // API & Қателер тесті
+    async function testProfile() {
+      const res = await fetch('/api/profile', { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      recordApi(res.status, data);
+      showToast(res.status, res.ok ? 'Профиль ашылды' : data.error, res.ok ? `Пайдаланушы: ${data.user.name} (${data.user.role})` : data.message);
+    }
+
+    async function testInvalidToken() {
+      const res = await fetch('/api/profile', { headers: { 'Authorization': 'Bearer fake.jwt.token' } });
+      const data = await res.json();
+      recordApi(res.status, data);
+      showToast(res.status, data.error, data.message);
+    }
+
+    async function testNotFound() {
+      const res = await fetch('/api/books/65a1234567890abcdef12345', {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      recordApi(res.status, data);
+      showToast(res.status, data.error, data.message);
+    }
+
+    async function testServerError() {
+      const res = await fetch('/api/test-500');
+      const data = await res.json();
+      recordApi(res.status, data);
+      showToast(res.status, data.error, data.message);
+    }
+
+    // Іске қосу
+    renderNavbar();
+    loadBooks();
+  </script>
+</body>
+</html>
